@@ -27,10 +27,10 @@ yes :: forall a . Should a
 yes = Should True
 
 newtype Should a = Should {should :: Bool}
-instance ParseFields (Should a) where
-    parseFields m l n = Should <$> parseFields m l n
 instance ParseRecord (Should a) where
     parseRecord = Should <$> parseRecord
+instance ParseFields (Should a) where
+    parseFields m l n h = Should <$> parseFields m l n h
 
 data SendCompressed
 data SendRaw

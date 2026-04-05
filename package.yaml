@@ -61,7 +61,6 @@ dependencies:
 - stm
 - ip
 - regex-tdfa
-- regex-tdfa-text # deprecated, but latest LTS doesn't have new enough regex-tdfa
 - regex-base
 - unagi-chan
 
