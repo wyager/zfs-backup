@@ -84,7 +84,7 @@ The defaults are 5 retries with a 1-second base delay (doubling each attempt, ca
 
 A couple of notes:
 * Resumable send requires the `extensible_dataset` pool feature, which is enabled by default on any modern OpenZFS / FreeBSD system.
-* Resuming only happens within a single run of the tool. If a *previous* run was killed and left a dangling resume token on the destination, a fresh run will try a normal send, which ZFS will reject ("destination contains partially-complete state"). Either re-run (the retry loop will then pick up the token) or clear it manually with `zfs receive -A <destination>`.
+* The first attempt of any run always does a normal send and never looks for an existing resume token; only the retries (after a failure) consult the token on the destination. They don't distinguish a token left by the current run from one left by a previously killed run, though — so if a prior run died and left a dangling token, the next run's first attempt fails (ZFS refuses to receive over partial state), and the retry then resumes from that token **provided it's for the same snapshot the new run is sending** (the usual case when no new snapshot was taken in between). If the dangling state is for a different snapshot, the tool can't make progress; clear it manually with `zfs receive -A <destination>`.
 
 
 ## Help Text
