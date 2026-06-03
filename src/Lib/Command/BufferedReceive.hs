@@ -50,4 +50,4 @@ run bufferCfg rcvProc = do
             return ()
 
 recCommand :: Show (target Dst) => target Dst -> (String, [String])
-recCommand target = ("zfs", ["receive", "-u", show target])
+recCommand target = ("zfs", ["receive", "-s", "-u", show target])

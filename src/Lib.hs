@@ -1,7 +1,7 @@
 module Lib (runCommand) where
 
 import           GHC.Generics    (Generic)
-import           Lib.Command.Copy        (copy,BufferConfig(..),defaultBufferConfig)
+import           Lib.Command.Copy        (copy,BufferConfig(..),defaultBufferConfig,mkRetryConfig)
 import           Lib.Command.Delete      (cleanup)
 import           Lib.Command.List        (listPrint)
 import           Lib.Command.BufferedReceive (receive) 
@@ -36,6 +36,8 @@ data Command w
         forceFullSend :: w ::: Should ForceFullSend <?> "Send a full snapshot, even if an incremental snapshot could be sent",
         transferBufferCount :: w ::: Maybe Int <?> "How many reads/writes to buffer between `zfs send` and `zfs receive`. Useful for bursty sends. Default 16",
         remoteBufferCount :: w ::: Maybe Int <?> "How many 2^16-byte reads to buffer on the receiving end. Requires zfs-backup to be installed there.",
+        maxRetries :: w ::: Maybe Int <?> "If the transfer is interrupted, retry up to this many times, resuming via ZFS resume tokens where possible. Default 5",
+        retryBaseSeconds :: w ::: Maybe Int <?> "Base seconds for exponential backoff between retries (doubles each attempt, capped at 30s). Default 1",
         verbose :: w ::: Should BeVerbose <?> "Verbose mode. Prints shell commands.",
         freebsdMode :: w ::: Should UseFreeBSDMode <?> "FreeBSD compatible mode. Slightly less efficient listing of snapshots."
 
@@ -67,7 +69,7 @@ runCommand = do
     command <- unwrapRecord "ZFS Backup Tool"
     case command of
         List {..} -> listPrint verbose remote (excluding ignoring) freebsdMode
-        CopySnapshots{..}    -> copy src dst sendCompressed sendRaw dryRun verbose (excluding ignoring) recursive forceFullSend (maybe defaultBufferConfig BufferConfig transferBufferCount) (BufferConfig <$> remoteBufferCount) freebsdMode
+        CopySnapshots{..}    -> copy src dst sendCompressed sendRaw dryRun verbose (excluding ignoring) recursive forceFullSend (maybe defaultBufferConfig BufferConfig transferBufferCount) (BufferConfig <$> remoteBufferCount) (mkRetryConfig maxRetries retryBaseSeconds) freebsdMode
         CleanupSnapshots{..} -> cleanup filesystem mostRecent alsoKeep dryRun (excluding ignoring) recursive verbose freebsdMode
         Receive{..}          -> receive verbose receiveTo (maybe defaultBufferConfig BufferConfig transferBufferCount)
 
