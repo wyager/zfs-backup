@@ -68,6 +68,24 @@ The tool uses snapshots' `creation` time and `guid` to identify them, so you can
 
 The tool is pretty fast during transfers (not that it has to do much work) - it can handle about 3GB/sec on my laptop, so that probably won't be an issue for anyone.
 
+## Resuming interrupted transfers
+
+If a `copy-snapshots` transfer gets interrupted (e.g. the SSH connection drops), the tool retries with exponential backoff and **continues where it left off** instead of starting over. This uses ZFS's native resumable send/receive: receives run with `zfs receive -s`, so an interrupted receive leaves a resume token on the destination, and the retry continues from that token (after verifying the token actually corresponds to the snapshot being sent).
+
+You can tune the retry behavior:
+
+```bash
+# Retry up to 10 times, starting with a 2s backoff (2s, 4s, 8s, ... capped at 30s)
+zfs-backup copy-snapshots --src tank/my_files --dst someuser@1234.zfs.rsync.net:data1/my_backup \
+    --max-retries 10 --retry-base-seconds 2
+```
+
+The defaults are 5 retries with a 1-second base delay (doubling each attempt, capped at 30s).
+
+A couple of notes:
+* Resumable send requires the `extensible_dataset` pool feature, which is enabled by default on any modern OpenZFS / FreeBSD system.
+* The first attempt of any run always does a normal send and never looks for an existing resume token; only the retries (after a failure) consult the token on the destination. They don't distinguish a token left by the current run from one left by a previously killed run, though — so if a prior run died and left a dangling token, the next run's first attempt fails (ZFS refuses to receive over partial state), and the retry then resumes from that token **provided it's for the same snapshot the new run is sending** (the usual case when no new snapshot was taken in between). If the dangling state is for a different snapshot, the tool can't make progress; clear it manually with `zfs receive -A <destination>`.
+
 
 ## Help Text
 
